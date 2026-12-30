@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TCTA — Painel Interativo da Pesquisa (TCC UNICAMP / ENIAC 2021)</title>
+  <meta name="description" content="Painel interativo do artigo Trend Classification Trading Algorithm (TCTA), publicado no ENIAC 2021 (SBC) — previsão de tendência e classificação de séries temporais aplicadas à B3." />
+  <meta property="og:title" content="TCTA — Trend Classification Trading Algorithm (ENIAC 2021)" />
+  <meta property="og:description" content="Explore resultados, acurácia direcional, matrizes de confusão, testes de significância, simulação de carteira e citação do artigo." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%230f2b5b'/%3E%3Cstop offset='1' stop-color='%231d4ed8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-size='20' font-weight='700' fill='%23ffffff'%3ETCTA%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">TCTA</div>
+        <div>
+          <h1>Trend Classification Trading Algorithm</h1>
+          <p>Algoritmo de trade baseado em previsão de tendência e classificação de séries temporais • UNICAMP (2021)</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a id="header-paper-link" class="chip chip-link" href="https://sol.sbc.org.br/index.php/eniac/article/view/18272" target="_blank" rel="noopener">ENIAC 2021 ↗</a>
+        <span id="status-chip" class="chip">Carregando...</span>
+        <button id="btn-open-cmd" class="btn" type="button" title="Atalho: Ctrl+K">Buscar (Ctrl+K)</button>
+        <button id="btn-copy-link" class="btn" type="button">Copiar link</button>
+        <button id="theme-toggle" class="btn" type="button">Modo escuro</button>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Seções do painel">
+      <button class="tab active" data-tab="overview">Visão Geral &amp; Ranking</button>
+      <button class="tab" data-tab="stock">Explorador de Ação</button>
+      <button class="tab" data-tab="accuracy">Acurácia &amp; Previsões</button>
+      <button class="tab" data-tab="compare">Comparador &amp; Estatística</button>
+      <button class="tab" data-tab="simulator">Simulador de Carteira</button>
+      <button class="tab" data-tab="clusters">Clusters &amp; Ablação</button>
+      <button class="tab" data-tab="about">Sobre a Pesquisa &amp; Citação</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ABA 1: VISÃO GERAL & RANKING -->
+    <section id="tab-overview" class="panel active">
+      <div class="section-header">
+        <div>
+          <h2>Visão Geral &amp; Ranking (Tabela 4 do Artigo)</h2>
+          <p>Retorno percentual sobre capital inicial de R$ 10.000 no período de <strong>16/01/2020 a 21/06/2021</strong> (350 pregões, taxa B3 de 0,03% por operação).</p>
+        </div>
+        <div class="controls">
+          <button id="btn-unit-pct" class="btn active" type="button">Retorno (%)</button>
+          <button id="btn-unit-rs" class="btn" type="button">Saldo Final (R$)</button>
+        </div>
+      </div>
+
+      <div id="kpi-overview" class="kpi-grid"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Distribuição de Retornos (Figura 3 do Artigo)</h3>
+              <p class="card-sub">Boxplot dos 20 ativos da B3 — passe o mouse para inspecionar cada ação</p>
+            </div>
+          </div>
+          <div id="chart-boxplot" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Média Completa vs. Média sem Outliers</h3>
+              <p class="card-sub">Removendo os 2 melhores e 2 piores ativos de cada modelo (Seção 4.2)</p>
+            </div>
+          </div>
+          <div id="chart-means" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Mapa de Retornos por Setor da B3 (Tabela 4)</h3>
+            <p class="card-sub">Média percentual de cada estratégia agrupada por setor econômico</p>
+          </div>
+        </div>
+        <div id="chart-sector-heatmap" class="chart-box tall"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Tabela Completa — 20 Ativos do Ibovespa</h3>
+            <p class="card-sub">Clique nos cabeçalhos para ordenar. A célula destacada em verde indica a estratégia vencedora no ativo.</p>
+          </div>
+          <div class="controls">
+            <input id="search-stock" type="search" placeholder="Buscar ativo ou setor..." />
+            <select id="filter-sector">
+              <option value="ALL">Todos os setores</option>
+            </select>
+            <button id="btn-export-overview" class="btn" type="button">Exportar CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="table-overview">
+            <thead>
+              <tr>
+                <th data-sort="ticker" class="left">Ativo</th>
+                <th data-sort="setor" class="left">Setor</th>
+                <th data-sort="BuyHold">Buy &amp; Hold</th>
+                <th data-sort="Fcnn">TCTA-DNN</th>
+                <th data-sort="Lstm">TCTA-LSTM</th>
+                <th data-sort="MACD">MACD</th>
+                <th data-sort="Bollinger">Bollinger</th>
+                <th data-sort="vencedor" class="left">Vencedor</th>
+                <th data-sort="disponivel_csv" class="left">CSV 2010–21</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: EXPLORADOR DE AÇÃO -->
+    <section id="tab-stock" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>Explorador de Ação</h2>
+          <p>Inspecione série histórica, sinais de compra/venda, risco, drawdown, rotulagem K-Means (U/C/D) e perfis ROC.</p>
+        </div>
+        <div class="controls">
+          <label for="select-stock" style="font-weight:600;color:var(--text-muted)">Ativo:</label>
+          <select id="select-stock"></select>
+          <span id="stock-status-chip" class="chip"></span>
+        </div>
+      </div>
+
+      <div id="stock-note" class="note-box warn" style="display:none;"></div>
+      <div id="kpi-stock" class="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Evolução de Patrimônio na Reexecução Otimizada (16/01/2020 – 21/06/2021)</h3>
+            <p class="card-sub">Capital inicial R$ 10.000 usando pesos originais <span class="code-inline">fcnn35*.h5</span> / <span class="code-inline">lstm35*.h5</span> e baselines recalculados</p>
+          </div>
+        </div>
+        <div id="chart-equity" class="chart-box tall"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Preço com Sinais de Compra (▲) / Venda (▼) e Bandas de Bollinger</h3>
+            <p class="card-sub">Visualize exatamente onde a estratégia selecionada comprou, zerou ou entrou vendida (<em>short</em>)</p>
+          </div>
+          <div class="controls">
+            <select id="select-signal-strategy">
+              <option value="Fcnn">TCTA-DNN (FCNN)</option>
+              <option value="Lstm">TCTA-LSTM</option>
+              <option value="MACD">MACD (EMA5/10)</option>
+              <option value="Bollinger">Bollinger (5, 1.5σ)</option>
+              <option value="BuyHold">Buy &amp; Hold</option>
+            </select>
+            <label class="check-inline">
+              <input id="toggle-bollinger" type="checkbox" checked />
+              Mostrar bandas de Bollinger
+            </label>
+          </div>
+        </div>
+        <div id="chart-signals" class="chart-box tall"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Curva de Drawdown Diário (%)</h3>
+              <p class="card-sub">Queda acumulada a partir do maior topo histórico de patrimônio no período</p>
+            </div>
+          </div>
+          <div id="chart-drawdown" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Métricas de Risco-Retorno (Reexecução)</h3>
+              <p class="card-sub">Comparativo completo entre as 5 estratégias no ativo selecionado</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="table-stock-risk">
+              <thead>
+                <tr>
+                  <th class="left">Estratégia</th>
+                  <th>Retorno</th>
+                  <th>Vol. Anual <span class="tip" data-tip="Desvio padrão anualizado (×√252) dos retornos diários da curva de patrimônio.">?</span></th>
+                  <th>Sharpe <span class="tip" data-tip="Razão retorno médio / desvio padrão anualizada (taxa livre de risco = 0).">?</span></th>
+                  <th>Max DD <span class="tip" data-tip="Maior queda percentual do pico até o vale durante o período de teste.">?</span></th>
+                  <th>Ops</th>
+                  <th>Taxas (R$)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Preços Classificados pelo K-Means (Figura 1)</h3>
+              <p class="card-sub">Cada dia recebe a tendência da janela seguinte de 5 pregões: Alta (U), Constante (C) ou Baixa (D)</p>
+            </div>
+          </div>
+          <div id="chart-trends" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Perfil Médio de ROC por Classe (Figura 2) <span class="tip" data-tip="Rate of Change: variação percentual acumulada em relação ao primeiro dia da janela de 5 pregões.">?</span></h3>
+              <p class="card-sub">Variação percentual acumulada (ROC0..ROC4) com faixa interquartil P25–P75</p>
+            </div>
+          </div>
+          <div id="chart-roc-profile" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Série Histórica Semanal (2010–2021)</h3>
+            <p class="card-sub">Contexto completo do período de coleta do artigo (área sombreada indica janela de trade)</p>
+          </div>
+        </div>
+        <div id="chart-history" class="chart-box short"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Registro de Operações (Reexecução)</h3>
+            <p class="card-sub">Primeiras 120 operações da estratégia selecionada</p>
+          </div>
+          <div class="controls">
+            <select id="select-ops-strategy">
+              <option value="Fcnn">TCTA-DNN (FCNN)</option>
+              <option value="Lstm">TCTA-LSTM</option>
+              <option value="MACD">MACD (EMA5/10)</option>
+              <option value="Bollinger">Bollinger (5, 1.5σ)</option>
+              <option value="BuyHold">Buy &amp; Hold</option>
+            </select>
+            <button id="btn-export-ops" class="btn" type="button">Exportar CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="table-ops">
+            <thead>
+              <tr>
+                <th class="left">Data</th>
+                <th class="left">Operação</th>
+                <th>Preço (R$)</th>
+                <th>Qtd.</th>
+                <th>Saldo Caixa (R$)</th>
+                <th class="left">Estado</th>
+                <th class="left">Motivo</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: ACURÁCIA & PREVISÕES -->
+    <section id="tab-accuracy" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>Acurácia &amp; Acerto das Previsões (Previsão vs. Realidade)</h2>
+          <p>Avaliação <strong>causal (sem look-ahead bias)</strong> nos 17 ativos com CSV + pesos <span class="code-inline">.h5</span>: quantas vezes a classe prevista (<span class="code-inline">U/C/D</span>) bateu com o K-Means real e quantas vezes o preço real se moveu na direção prevista.</p>
+        </div>
+        <div class="controls">
+          <label for="select-acc-scope" style="font-weight:600;color:var(--text-muted)">Escopo:</label>
+          <select id="select-acc-scope">
+            <option value="ALL">Todos os 17 ativos (agregado)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="kpi-accuracy" class="kpi-grid"></div>
+
+      <div class="note-box">
+        <strong>Como interpretar:</strong> A classe <strong>Constant (C)</strong> representa ~49% da janela de teste, portanto prever sempre <span class="code-inline">C</span> já obtém acurácia alta sem acertar altas nem quedas. Por isso exibimos a <strong>Acurácia Balanceada</strong> <span class="tip" data-tip="Média simples do recall (sensibilidade) nas classes U, C e D. Evita que o desbalanceamento da classe C mascare o desempenho.">?</span> e o <strong>Acerto Direcional nos Sinais Ativos (U ou D)</strong> sobre o preço real em 1 pregão (<span class="code-inline">t→t+1</span>) e na janela de 5 dias (<span class="code-inline">t→t+4</span>).
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Matriz de Confusão — TCTA-DNN (FCNN)</h3>
+              <p class="card-sub">Linhas: Tendência Real (K-Means) • Colunas: Previsão do Modelo</p>
+            </div>
+          </div>
+          <div id="chart-cm-fcnn" class="chart-box short"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Matriz de Confusão — TCTA-LSTM</h3>
+              <p class="card-sub">Linhas: Tendência Real (K-Means) • Colunas: Previsão do Modelo</p>
+            </div>
+          </div>
+          <div id="chart-cm-lstm" class="chart-box short"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Precisão, Recall e F1 por Classe (U / C / D)</h3>
+              <p class="card-sub">Qualidade da classificação em cada tendência para o escopo selecionado</p>
+            </div>
+          </div>
+          <div id="chart-prf1" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Viés de Previsão: Distribuição Real vs. Prevista</h3>
+              <p class="card-sub">Mostra se FCNN/LSTM estão prevendo C, U ou D em excesso em relação à realidade</p>
+            </div>
+          </div>
+          <div id="chart-dist-bias" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Filtro Interativo de Confiança Softmax <span class="tip" data-tip="Maior probabilidade emitida pela camada softmax final da rede neural (entre 33% e 100%). Filtrar sinais incertos avalia o trade-off cobertura vs. precisão.">?</span></h3>
+            <p class="card-sub">Ajuste o limiar mínimo de confiança para filtrar sinais ativos (U/D) e medir o impacto no acerto direcional</p>
+          </div>
+          <div class="slider-row">
+            <label for="slider-conf" style="font-weight:600;color:var(--text-muted);font-size:12.5px;">Limiar mínimo:</label>
+            <input id="slider-conf" type="range" min="0" max="90" step="10" value="0" />
+            <span id="slider-conf-label" class="chip">0%</span>
+          </div>
+        </div>
+        <div id="kpi-conf" class="kpi-grid"></div>
+        <div id="chart-conf-curve" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Matrizes de Transição de Markov — P(t+1 | t)</h3>
+            <p class="card-sub">Conecta os resultados neurais à etapa de Cadeias de Markov / N-gramas da pesquisa</p>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div>
+            <h4 style="margin:0 0 6px;font-size:13px;color:var(--text-muted);text-align:center;">Sequência Real (K-Means)</h4>
+            <div id="chart-trans-real" class="chart-box short"></div>
+          </div>
+          <div>
+            <h4 style="margin:0 0 6px;font-size:13px;color:var(--text-muted);text-align:center;">TCTA-DNN (FCNN)</h4>
+            <div id="chart-trans-fcnn" class="chart-box short"></div>
+          </div>
+          <div>
+            <h4 style="margin:0 0 6px;font-size:13px;color:var(--text-muted);text-align:center;">TCTA-LSTM</h4>
+            <div id="chart-trans-lstm" class="chart-box short"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Acurácia de Classe por Ativo vs. Baseline Sempre-C</h3>
+              <p class="card-sub">Comparação de acertos exatos (U/C/D) na janela de teste</p>
+            </div>
+          </div>
+          <div id="chart-acc-by-stock" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Acerto Direcional no Preço Real (Sinais Ativos U e D)</h3>
+              <p class="card-sub">% de vezes em que o preço subiu após sinal U ou caiu após sinal D</p>
+            </div>
+          </div>
+          <div id="chart-dir-hitrate" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Tabela Detalhada de Acertos por Ativo (17 ativos)</h3>
+            <p class="card-sub">Mostra acertos exatos, acurácia balanceada, acerto direcional (1d e 5d) e diagnóstico de colapso de classe</p>
+          </div>
+          <button id="btn-export-accuracy" class="btn" type="button">Exportar CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table id="table-accuracy">
+            <thead>
+              <tr>
+                <th class="left">Ativo</th>
+                <th>Dias</th>
+                <th>Base "C" (%)</th>
+                <th>FCNN (%)</th>
+                <th>FCNN Bal.</th>
+                <th>FCNN Dir. 1d / 5d</th>
+                <th>LSTM (%)</th>
+                <th>LSTM Bal.</th>
+                <th>LSTM Dir. 1d / 5d</th>
+                <th class="left">Diagnóstico</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: COMPARADOR & ESTATÍSTICA -->
+    <section id="tab-compare" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>Comparador de Estratégias &amp; Significância Estatística</h2>
+          <p>Relação risco × retorno (Tabela 4), estresse por regimes de 2020–2021, testes pareados e auditoria Artigo vs. Reexecução.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Risco × Retorno — Dados do Artigo</h3>
+              <p class="card-sub">Eixo X: desvio padrão (%). Eixo Y: retorno médio (%). Bolha proporcional a vitórias em 1º lugar.</p>
+            </div>
+          </div>
+          <div id="chart-risk-return" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Vitórias por Estratégia (20 ativos)</h3>
+              <p class="card-sub">Comparativo entre 1º lugar geral e vitórias sobre o Buy &amp; Hold</p>
+            </div>
+          </div>
+          <div id="chart-wins" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Estresse por Regimes de Mercado (2020–2021)</h3>
+            <p class="card-sub">Retorno médio equiponderado dos 17 ativos em cada fase: Crash COVID-19, Recuperação 2020 e 1º Sem/2021</p>
+          </div>
+        </div>
+        <div id="chart-regimes" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Testes Estatísticos de Significância (Tabela 4 — 20 ativos)</h3>
+            <p class="card-sub">Comparações pareadas entre os modelos TCTA e os baselines</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="table-sig">
+            <thead>
+              <tr>
+                <th class="left">Comparação (A − B)</th>
+                <th>Dif. Média (%)</th>
+                <th>Dif. Mediana (%)</th>
+                <th>Dif. s/ Outliers (%)</th>
+                <th>Vitórias A</th>
+                <th>Cohen's d <span class="tip" data-tip="Tamanho do efeito padronizado da diferença pareada: ~0.2 pequeno, ~0.5 médio, ≥0.8 grande.">?</span></th>
+                <th>p (Wilcoxon) <span class="tip" data-tip="Teste não paramétrico pareado (Wilcoxon signed-rank). p < 0.05 indica diferença estatisticamente significativa.">?</span></th>
+                <th>p (t pareado)</th>
+                <th>p s/ Outliers</th>
+                <th class="left">Sig. 5%</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Métricas Estatísticas Completas (Tabela 4 do Artigo)</h3>
+            <p class="card-sub">Valores percentuais sobre R$ 10.000</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="table-stats">
+            <thead>
+              <tr>
+                <th class="left">Estratégia</th>
+                <th>Média (%)</th>
+                <th>Desvio (%)</th>
+                <th>Mediana (%)</th>
+                <th>Média s/ Outliers (%)</th>
+                <th>Desvio s/ Outliers (%)</th>
+                <th>1º Lugar</th>
+                <th>&gt; Buy &amp; Hold</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Auditoria: Artigo (2021) vs. Reexecução Otimizada (CSVs + .h5)</h3>
+            <p class="card-sub">Diferenças ocorrem devido a ajustes históricos de proventos/splits, aliases de tickers e modo causal sem vazamento temporal.</p>
+          </div>
+          <div class="controls">
+            <select id="select-audit-strategy">
+              <option value="BuyHold">Buy &amp; Hold</option>
+              <option value="Fcnn">TCTA-DNN (FCNN)</option>
+              <option value="Lstm">TCTA-LSTM</option>
+              <option value="MACD">MACD (EMA5/10)</option>
+              <option value="Bollinger">Bollinger (5, 1.5σ)</option>
+            </select>
+          </div>
+        </div>
+        <div id="chart-audit" class="chart-box tall"></div>
+      </div>
+    </section>
+
+    <!-- ABA 5: SIMULADOR DE CARTEIRA (NOVA) -->
+    <section id="tab-simulator" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>Simulador de Carteira &amp; Sensibilidade à Taxa</h2>
+          <p>Monte uma carteira equiponderada com os ativos disponíveis e avalie o impacto de capital inicial e custos operacionais no resultado agregado.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sim-grid">
+          <div class="sim-field">
+            <label for="sim-capital">Capital Inicial (R$)</label>
+            <input id="sim-capital" type="number" min="1000" max="10000000" step="1000" value="10000" />
+            <div class="sim-chips">
+              <button class="btn" type="button" data-cap="10000">R$ 10k</button>
+              <button class="btn" type="button" data-cap="50000">R$ 50k</button>
+              <button class="btn" type="button" data-cap="100000">R$ 100k</button>
+            </div>
+          </div>
+
+          <div class="sim-field">
+            <label for="sim-fee">Taxa Operacional por Trade</label>
+            <select id="sim-fee" style="width:100%;">
+              <option value="0.0000">0,00% (sem custos)</option>
+              <option value="0.0003" selected>0,03% (padrão B3 do artigo)</option>
+              <option value="0.0010">0,10% (corretagem moderada)</option>
+              <option value="0.0025">0,25% (custo elevado)</option>
+              <option value="0.0050">0,50% (estresse severo)</option>
+            </select>
+            <p class="card-sub" style="margin-top:6px;">Ajuste aplicado proporcionalmente ao giro (<span class="code-inline">num_operacoes</span>) de cada ativo.</p>
+          </div>
+
+          <div class="sim-field">
+            <label>Seleção Rápida da Carteira</label>
+            <div class="sim-chips">
+              <button class="btn" type="button" data-preset="all">Todos (17)</button>
+              <button class="btn" type="button" data-preset="top5_fcnn">Top 5 FCNN</button>
+              <button class="btn" type="button" data-preset="top5_lstm">Top 5 LSTM</button>
+              <button class="btn" type="button" data-preset="no_collapse">Sem colapso</button>
+            </div>
+          </div>
+        </div>
+
+        <label style="display:block;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.35px;color:var(--text-muted);margin-top:10px;">Ativos incluídos na carteira equiponderada</label>
+        <div id="sim-stocks-grid" class="stock-checks"></div>
+      </div>
+
+      <div id="kpi-sim" class="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Patrimônio Agregado da Carteira (Reexecução Causal)</h3>
+            <p class="card-sub">Evolução consolidada dos ativos selecionados com a taxa configurada acima</p>
+          </div>
+        </div>
+        <div id="chart-sim-equity" class="chart-box tall"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Drawdown Agregado da Carteira (%)</h3>
+              <p class="card-sub">Comparativo de queda máxima entre as 5 estratégias</p>
+            </div>
+          </div>
+          <div id="chart-sim-drawdown" class="chart-box"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Sensibilidade do Retorno à Taxa Operacional</h3>
+              <p class="card-sub">Impacto dos custos em estratégias de alto giro (FCNN/LSTM) vs. Buy &amp; Hold</p>
+            </div>
+          </div>
+          <div id="chart-sim-fee-impact" class="chart-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 6: CLUSTERS & ABLAÇÃO -->
+    <section id="tab-clusters" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>Clusters, Dispersão (Tabela 3) &amp; Ablação Histórica</h2>
+          <p>Distribuição de janelas rotuladas pelo K-Means como <strong>Upward (U)</strong>, <strong>Constant (C)</strong> e <strong>Downward (D)</strong> e inventário dos experimentos <span class="code-inline">.h5</span> do TCC.</p>
+        </div>
+      </div>
+
+      <div id="kpi-clusters" class="kpi-grid"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Distribuição Percentual de Classes por Ativo</h3>
+            <p class="card-sub">A classe Constant (C) predomina em todos os ativos (~56% da base)</p>
+          </div>
+        </div>
+        <div id="chart-clusters" class="chart-box tall"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Ablação Histórica do TCC (Pesos .h5 Treinados)</h3>
+            <p class="card-sub">Comparativo das famílias de modelos salvas em <span class="code-inline">models/fcnn/</span> e <span class="code-inline">models/lstm/</span> que motivaram a configuração final</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="table-ablation">
+            <thead>
+              <tr>
+                <th class="left">Experimento</th>
+                <th class="left">Prefixos .h5</th>
+                <th>Qtd. FCNN</th>
+                <th>Params FCNN</th>
+                <th>Qtd. LSTM</th>
+                <th>Params LSTM</th>
+                <th class="left">Motivo / Observação</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Tabela 3 — Contagem Oficial por Ativo</h3>
+            <p class="card-sub">Fonte: <span class="code-inline">data/results/dispersao.csv</span> (2.720 janelas por ativo)</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="table-clusters">
+            <thead>
+              <tr>
+                <th class="left">Ativo</th>
+                <th class="left">Setor</th>
+                <th>Upward (U)</th>
+                <th>Constant (C)</th>
+                <th>Downward (D)</th>
+                <th>Total</th>
+                <th>% Alta</th>
+                <th>% Baixa</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 7: SOBRE A PESQUISA & CITAÇÃO -->
+    <section id="tab-about" class="panel">
+      <div class="section-header">
+        <div>
+          <h2>Sobre a Pesquisa &amp; Relação com o Código</h2>
+          <p>Mapeamento direto entre o artigo <em>TCTA</em> (Padovani &amp; Bertini Jr., UNICAMP 2021) e a implementação em <span class="code-inline">tcta_otimizado/</span>.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Artigo Publicado &amp; Como Citar</h3>
+        <p class="card-sub" style="margin-bottom:10px;">Publicado nos Anais do <strong>XVIII Encontro Nacional de Inteligência Artificial e Computacional (ENIAC 2021)</strong> — Sociedade Brasileira de Computação (SBC).</p>
+        <div class="cite-links">
+          <a class="btn-link" href="https://sol.sbc.org.br/index.php/eniac/article/view/18272" target="_blank" rel="noopener">📄 Abrir artigo na SBC OpenLib (SOL) ↗</a>
+          <a class="btn-link" href="https://doi.org/10.5753/eniac.2021.18272" target="_blank" rel="noopener">🔗 DOI: 10.5753/eniac.2021.18272 ↗</a>
+        </div>
+        <div class="controls" style="justify-content:space-between;">
+          <div class="controls">
+            <button class="btn active" type="button" data-cite="abnt">ABNT</button>
+            <button class="btn" type="button" data-cite="sbc">SBC</button>
+            <button class="btn" type="button" data-cite="apa">APA</button>
+            <button class="btn" type="button" data-cite="bibtex">BibTeX</button>
+          </div>
+          <button id="btn-copy-cite" class="btn" type="button">Copiar citação</button>
+        </div>
+        <pre id="cite-text" class="cite-box"></pre>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Fluxo do Algoritmo TCTA (Seções 3.1 – 3.3 / Algoritmo 1)</h3>
+        <div class="flow-steps">
+          <div class="flow-step">
+            <div class="step-num">Etapa 1 • Seção 3.1</div>
+            <h4>Janelas &amp; ROC</h4>
+            <p>Janela deslizante de 5 pregões (sobreposição de 4) convertida em <span class="code-inline">ROC1..ROC4</span> relativo ao dia 0 (<span class="code-inline">calcular_janelas_roc</span>).</p>
+          </div>
+          <div class="flow-step">
+            <div class="step-num">Etapa 2 • Tabela 2</div>
+            <h4>K-Means (k=3)</h4>
+            <p>Agrupamento não supervisionado em <strong>U</strong> (alta), <strong>C</strong> (constante) e <strong>D</strong> (baixa) (<span class="code-inline">rotular_tendencias_kmeans</span>).</p>
+          </div>
+          <div class="flow-step">
+            <div class="step-num">Etapa 3 • Seção 3.2</div>
+            <h4>One-Hot (dim 15)</h4>
+            <p>Sequência dos 5 rótulos anteriores codificada em 5×3=15 features (<span class="code-inline">montar_sequencias_onehot</span>).</p>
+          </div>
+          <div class="flow-step">
+            <div class="step-num">Etapa 4 • Seções 3.2.1/2</div>
+            <h4>FCNN &amp; LSTM</h4>
+            <p>Redes treinadas para prever a próxima tendência usando os pesos <span class="code-inline">fcnn35*.h5</span> e <span class="code-inline">lstm35*.h5</span>.</p>
+          </div>
+          <div class="flow-step">
+            <div class="step-num">Etapa 5 • Algoritmo 1</div>
+            <h4>Sinais de Trade</h4>
+            <p><strong>U</strong>: compra/fecha short. <strong>D</strong>: vende/fecha long. <strong>C</strong>: mantém posição. Taxa B3 de 0,03% (<span class="code-inline">simular_tcta</span>).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title">Correspondência: Artigo ↔ Módulos</h3>
+          <div class="table-wrap" style="margin-top:8px;">
+            <table>
+              <thead>
+                <tr>
+                  <th class="left">Artigo (artigo.pdf)</th>
+                  <th class="left">Arquivo em tcta_otimizado/</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="left">Seção 4 — Ativos, datas e taxa B3</td><td class="left"><span class="code-inline">config.py</span></td></tr>
+                <tr><td class="left">Seção 3.1 — Tabela 1 (ROC) e Tabela 2 (K-Means)</td><td class="left"><span class="code-inline">tcta_core.py</span> + <span class="code-inline">01_Preparacao_ROC_KMeans.ipynb</span></td></tr>
+                <tr><td class="left">Seções 3.2–3.3 — DNN, LSTM e Algoritmo 1</td><td class="left"><span class="code-inline">tcta_core.py</span> + <span class="code-inline">02_Avaliacao_Modelos_TCTA.ipynb</span></td></tr>
+                <tr><td class="left">Tabelas 3–4 e Fig. 3 — Estatísticas e Boxplots</td><td class="left"><span class="code-inline">03_Analise_Consolidada_Artigo.ipynb</span></td></tr>
+                <tr><td class="left">Coleta Yahoo Finance em cache CSV</td><td class="left"><span class="code-inline">baixar_dados.py</span></td></tr>
+                <tr><td class="left">Geração dos dados do painel web</td><td class="left"><span class="code-inline">gerar_dados_site.py</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Texto do Artigo vs. Pesos Salvos (.h5)</h3>
+          <div class="table-wrap" style="margin-top:8px;">
+            <table id="table-hyper">
+              <thead>
+                <tr>
+                  <th class="left">Modelo</th>
+                  <th class="left">Item</th>
+                  <th class="left">Texto do Artigo</th>
+                  <th class="left">Notebook / .h5 Real</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Status de Coleta Histórica dos 20 Ativos (2010–2021)</h3>
+        <p class="card-sub" style="margin-bottom:10px;">Algumas empresas sofreram deslistagem, fusão ou mudança de código na B3 após 2021. Os resultados oficiais das Tabelas 3 e 4 permanecem preservados para todos os 20 ativos.</p>
+        <div id="availability-summary" class="kpi-grid"></div>
+        <div class="note-box">
+          <strong>Reprodutibilidade:</strong> Execute <span class="code-inline">python executar_pipeline.py</span> dentro de <span class="code-inline">tcta_otimizado/</span> para reutilizar o cache em <span class="code-inline">dados/precos_b3_2010_2021.csv</span> e regerar os arquivos de <span class="code-inline">docs/data/</span>. Use <span class="code-inline">--sem-tf</span> para execução rápida apenas dos baselines.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>TCTA — Padovani &amp; Bertini Junior (2021) • ENIAC / SBC • <a href="https://doi.org/10.5753/eniac.2021.18272" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">DOI: 10.5753/eniac.2021.18272</a></span>
+    <span id="footer-meta">Período de trade: 16/01/2020 a 21/06/2021 (350 pregões) • Compatível com GitHub Pages e acesso offline</span>
+  </footer>
+
+  <!-- Modal Busca Rápida (Ctrl+K) -->
+  <div id="cmd-backdrop" class="cmd-backdrop" role="dialog" aria-modal="true" aria-label="Busca rápida">
+    <div class="cmd-modal">
+      <input id="cmd-input" class="cmd-input" type="search" placeholder="Buscar ação, setor ou aba..." autocomplete="off" />
+      <div id="cmd-list" class="cmd-list"></div>
+      <div class="cmd-hint">
+        <span>↑↓ navegar • Enter abrir</span>
+        <span>Esc fechar</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bundles JS offline-friendly (mesmo padrão de ProjetoMestradoMatheusOtimizado) -->
+  <script src="data/manifest.js"></script>
+  <script src="data/summary.js"></script>
+  <script src="data/stocks_detail.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
